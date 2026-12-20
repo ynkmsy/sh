@@ -1545,7 +1545,7 @@ get_public_ipv6() {
 # 云厂商元数据里的公网 IPv4（EIP，可入站）
 #
 #   - AWS EC2：强制 IMDSv2（先 PUT 拿 token 再查）
-#   - GCP / Azure / 阿里云：各自 API
+#   - GCP / Azure / 阿里云 / Oracle Cloud：各自 API
 #   - 只有云厂商自己记录的“映射到你”的 IPv4 才返回
 # ============================================================
 get_cloud_public_ipv4() {
@@ -1596,14 +1596,25 @@ get_cloud_public_ipv4() {
         return 0
     fi
 
-    return 1
-}
+    # --- Oracle Cloud (OCI) ---
+    ip="$(curl -s --connect-timeout 2 --max-time 3 \
+            -H "Authorization: Bearer Oracle" \
+                    http://169.254.169.254/opc/v2/vnics/ \
+                            2>/dev/null | jq -r '.[0].publicIp // empty' 2>/dev/null | tr -d '\r\n')"
+                                if is_valid_ipv4 "$ip"; then
+                                        echo "$ip"
+                                                return 0
+                                                    fi
+
+                                                        return 1
+                                                        }
+                                                        
 
 # ============================================================
 # 服务器地址选择逻辑
 #
 #   1. 网卡直接绑定的公网 IPv4（裸机 / 独立 IP 的 VPS）
-#   2. 云厂商元数据里的公网 IPv4（AWS EIP / GCP / Azure / 阿里云）
+   #   2. 云厂商元数据里的公网 IPv4（AWS EIP / GCP / Azure / 阿里云 / Oracle）
 #   3. 网卡直接绑定的公网 IPv6
 #   4. API 出口 IPv6（如 NAT66 环境）
 #
