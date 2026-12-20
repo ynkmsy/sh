@@ -1638,16 +1638,16 @@ get_server_ip() {
 
     # 3. API 出口 IPv4（1:1 NAT 映射的双栈机器，如 Oracle 元数据不返回 publicIp 时）
         # --noproxy 避免走环境变量代理；排除 Cloudflare/WARP 出口段，避免误认
-            ip4="$(curl -4 --noproxy '*' -fsS --connect-timeout 5 --max-time 8 https://api.ipify.org 2>/dev/null)"
-                if ! is_valid_ipv4 "$ip4"; then
-                        ip4="$(curl -4 --noproxy '*' -fsS --connect-timeout 5 --max-time 8 https://ipv4.icanhazip.com 2>/dev/null | tr -d '\r\n')"
-                            fi
-                                if is_valid_ipv4 "$ip4" && ! is_private_ipv4 "$ip4" && ! is_cloudflare_ip "$ip4"; then
-                                        echo "$ip4"
-                                                return 0
-                                                    fi
-                                                    
-                                                    # 4. 网卡公网 IPv6
+        ip4="$(curl -4 --noproxy '*' -fsS --connect-timeout 5 --max-time 8 https://api.ipify.org 2>/dev/null)"
+        if ! is_valid_ipv4 "$ip4"; then
+        ip4="$(curl -4 --noproxy '*' -fsS --connect-timeout 5 --max-time 8 https://ipv4.icanhazip.com 2>/dev/null | tr -d '\r\n')"
+        fi
+        if is_valid_ipv4 "$ip4" && ! is_private_ipv4 "$ip4" && ! is_cloudflare_ip "$ip4"; then
+        echo "$ip4"
+        return 0
+        fi
+
+    # 4. 网卡公网 IPv6
     ip6="$(get_public_ipv6 2>/dev/null)"
     if [ -n "$ip6" ]; then
         echo "$ip6"
