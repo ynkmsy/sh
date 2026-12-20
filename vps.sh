@@ -1614,10 +1614,9 @@ get_cloud_public_ipv4() {
 #
 #   1. 网卡直接绑定的公网 IPv4（裸机 / 独立 IP 的 VPS）
    #   2. 云厂商元数据里的公网 IPv4（AWS EIP / GCP / Azure / 阿里云 / Oracle）
-#   3. 网卡直接绑定的公网 IPv6
-#   4. API 出口 IPv6（如 NAT66 环境）
-#
-# 绝不使用 API 出口 IPv4（可能是 NAT 出口，不可入站）
+#   3. API 出口 IPv4（1:1 NAT 映射的双栈机器优先公网 IPv4）
+#   4. 网卡直接绑定的公网 IPv6
+#   5. API 出口 IPv6（如 NAT66 环境）
 # 绝不返回私网 IPv4（客户端无法直连）
 # ============================================================
 get_server_ip() {
@@ -1637,14 +1636,25 @@ get_server_ip() {
         return 0
     fi
 
-    # 3. 网卡公网 IPv6
+    # 3. API 出口 IPv4（1:1 NAT 映射的双栈机器，如 Oracle 元数据不返回 publicIp 时）
+        # --noproxy 避免走环境变量代理；排除 Cloudflare/WARP 出口段，避免误认
+            ip4="$(curl -4 --noproxy '*' -fsS --connect-timeout 5 --max-time 8 https://api.ipify.org 2>/dev/null)"
+                if ! is_valid_ipv4 "$ip4"; then
+                        ip4="$(curl -4 --noproxy '*' -fsS --connect-timeout 5 --max-time 8 https://ipv4.icanhazip.com 2>/dev/null | tr -d '\r\n')"
+                            fi
+                                if is_valid_ipv4 "$ip4" && ! is_private_ipv4 "$ip4" && ! is_cloudflare_ip "$ip4"; then
+                                        echo "$ip4"
+                                                return 0
+                                                    fi
+                                                    
+                                                    # 4. 网卡公网 IPv6
     ip6="$(get_public_ipv6 2>/dev/null)"
     if [ -n "$ip6" ]; then
         echo "$ip6"
         return 0
     fi
 
-    # 4. API 出口 IPv6
+    # 5. API 出口 IPv6
     ip6="$(curl -6 -fsS --connect-timeout 5 --max-time 8 https://api64.ipify.org 2>/dev/null)"
     if ! echo "$ip6" | grep -q ':'; then
         ip6="$(curl -6 -fsS --connect-timeout 5 --max-time 8 https://ipv6.icanhazip.com 2>/dev/null)"
@@ -1654,7 +1664,7 @@ get_server_ip() {
             echo "$ip6"
             return 0
             ;;
-    esac
+        esac 
 
     echo ""
     return 1
